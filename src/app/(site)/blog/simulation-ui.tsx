@@ -1,109 +1,131 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { frame, textures } from "./drawing.mjs";
+import { timeline } from "./timeline.mjs";
 
-export const dollars = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-}).format;
+export type FigureNumber = 1 | 2 | 3 | 4 | 5 | 6;
 
-export const dollarsAndCents = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-}).format;
+export type Illustration = {
+  title: string;
+  description: string;
+  caption: string;
+  duration: number;
+  height: [wide: number, narrow: number];
+  draw: (scene: ReturnType<typeof frame>) => ReactNode;
+};
 
-export const controlClass =
-  "min-h-11 rounded-md border border-white/30 bg-black/40 px-3 text-sm text-white hover:border-white/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 disabled:cursor-default disabled:opacity-45 disabled:hover:border-white/30";
+const screenSize = typeof window === "undefined" ? null : window.matchMedia?.("(min-width: 576px)");
 
-export function Simulation({
-  heading,
-  instructions,
-  children,
-}: {
-  heading: string;
-  instructions: string;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-label={heading} className="space-y-6 rounded-xl border border-emerald-200/30 bg-neutral-950 p-4 text-base [text-shadow:none] sm:p-6">
-      <header className="space-y-2">
-        <h2 className="text-2xl font-semibold tracking-tight text-white">{heading}</h2>
-        <p className="text-sm leading-relaxed text-white/75">{instructions}</p>
-      </header>
-      {children}
-    </section>
-  );
+function compactLayout() {
+  return screenSize ? !screenSize.matches : null;
 }
 
-export function Slider({
-  label,
-  value,
-  displayValue,
-  min,
-  max,
-  step,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  displayValue: string;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <label className="block space-y-1">
-      <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-white">
-        {label}
-        <span aria-hidden className="font-mono tabular-nums text-emerald-200">{displayValue}</span>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        aria-valuetext={displayValue}
-        onChange={event => onChange(event.currentTarget.valueAsNumber)}
-        className="block h-8 w-full cursor-pointer rounded accent-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
-      />
-    </label>
-  );
+function subscribe(resize: () => void) {
+  const media = screenSize;
+  if (!media) return () => {};
+  media.addEventListener("change", resize);
+  return () => media.removeEventListener("change", resize);
 }
 
-export function Bar({
-  label,
-  value,
-  percent,
-  reference = false,
-}: {
-  label: string;
-  value: string;
-  percent: number;
-  reference?: boolean;
+type Playback = { t: number; control: string | null };
+
+function usePlayback(duration: number) {
+  const element = useRef<HTMLElement>(null);
+  const player = useRef<ReturnType<typeof timeline> | null>(null);
+  const [state, setState] = useState<Playback>({ t: 1, control: null });
+
+  useEffect(() => {
+    if (!element.current || !window.matchMedia || !window.IntersectionObserver || !window.requestAnimationFrame) return;
+
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const clock = timeline(
+      duration,
+      (t: number, control: string | null) => setState({ t, control }),
+      (tick: FrameRequestCallback) => window.requestAnimationFrame(tick),
+      (id: number) => window.cancelAnimationFrame(id),
+    );
+    player.current = clock;
+    const onMotion = () => clock.motion(motion.matches);
+    const onVisibility = () => clock.visibility(document.hidden);
+    const observer = new IntersectionObserver(entries => {
+      const last = entries[entries.length - 1];
+      clock.intersection(last.isIntersecting ? last.intersectionRatio : 0);
+    }, { threshold: [0, 0.01, 0.45] });
+
+    onMotion();
+    onVisibility();
+    observer.observe(element.current);
+    motion.addEventListener("change", onMotion);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", onMotion);
+      document.removeEventListener("visibilitychange", onVisibility);
+      clock.stop();
+      player.current = null;
+    };
+  }, [duration]);
+
+  return { ...state, element, toggle: () => player.current?.toggle() };
+}
+
+export function AnimatedFigure({ number, illustration }: {
+  number: FigureNumber;
+  illustration: Illustration;
 }) {
+  const { title, description, caption, duration, height, draw } = illustration;
+  const id = useId();
+  const { t, control, element, toggle } = usePlayback(duration);
+  // Export both final compositions for CSS-only selection without JS. After
+  // hydration draw only the visible size, retaining the clock across resizes.
+  const narrow = useSyncExternalStore<boolean | null>(
+    subscribe, compactLayout, () => null,
+  );
+
+  function plate(compact: boolean) {
+    if (narrow !== null && narrow !== compact) return null;
+    const prefix = id + (compact ? "small" : "large");
+    const scene = frame(prefix, compact, t);
+    return (
+      <svg
+        key={prefix}
+        className={compact
+          ? "mx-auto block w-full max-w-[400px] min-[576px]:hidden"
+          : "hidden w-full min-[576px]:block"}
+        role="img"
+        aria-labelledby={prefix + "title"}
+        aria-describedby={prefix + "desc"}
+        viewBox={`0 0 ${scene.w} ${height[compact ? 1 : 0]}`}
+        strokeWidth="1.15"
+      >
+        <title id={prefix + "title"}>{title}</title>
+        <desc id={prefix + "desc"}>{description}</desc>
+        {textures(prefix)}
+        {draw(scene)}
+      </svg>
+    );
+  }
+
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap justify-between gap-x-3 text-sm">
-        <span className="text-white/80">{label}</span>
-        <span className="font-mono tabular-nums text-white">{value}</span>
+    <figure ref={element} aria-labelledby={id} className="py-5 font-mono text-white [text-shadow:none] sm:py-8">
+      <div className="flex min-h-11 items-center justify-between gap-3 border-t border-white/25 pt-1">
+        <span id={id} className="text-[13px] leading-snug">
+          <span className="text-white/70">fig. {String(number).padStart(2, "0")} — </span>{title}
+        </span>
+        <button
+          type="button"
+          aria-label={control ? `${control} figure ${number}, ${title}` : undefined}
+          className={`min-h-11 w-14 shrink-0 cursor-pointer text-right text-xs text-white/75 underline decoration-white/35 underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${control ? "" : "invisible"}`}
+          disabled={!control}
+          onClick={toggle}
+        >
+          {control}
+        </button>
       </div>
-      <div aria-hidden className="h-2.5 overflow-hidden rounded-sm bg-white/15">
-        <div
-          className={`h-full rounded-sm motion-safe:transition-[width] ${reference ? "bg-white/60" : "bg-emerald-200"}`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-export function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div className="min-w-0 rounded-md border border-white/15 bg-white/5 p-3">
-      <dt className="text-sm font-semibold text-white/90">{label}</dt>
-      <dd className="mt-1 font-mono text-base tabular-nums text-emerald-200">{value}</dd>
-      <dd className="mt-1 break-words text-xs leading-relaxed text-white/75">{detail}</dd>
-    </div>
+      {plate(false)}
+      {plate(true)}
+      <figcaption className="mx-auto mt-3 max-w-prose font-sans text-base leading-snug text-white/80">
+        {caption}
+      </figcaption>
+    </figure>
   );
 }
