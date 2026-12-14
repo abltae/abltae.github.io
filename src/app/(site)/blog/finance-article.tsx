@@ -1,18 +1,13 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentType } from "react";
 import { ArticleAnalytics } from "./article-analytics";
 import { financePosts, financePostSlugs, type FinancePostSlug } from "./posts";
+import type { FigureNumber } from "./simulation-ui";
 
-function ArticleSections({ sections }: { sections: { heading: string; paragraphs: string[] }[] }) {
-  return sections.map(({ heading, paragraphs }) => (
-    <section key={heading} className="space-y-3">
-      <h2 className="text-2xl font-semibold tracking-tight text-white">{heading}</h2>
-      {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-    </section>
-  ));
-}
-
-export function FinanceArticle({ slug, children }: { slug: FinancePostSlug; children: ReactNode }) {
+export function FinanceArticle({ slug, Figure }: {
+  slug: FinancePostSlug;
+  Figure: ComponentType<{ number: FigureNumber }>;
+}) {
   const post = financePosts[slug];
 
   return (
@@ -22,7 +17,7 @@ export function FinanceArticle({ slug, children }: { slug: FinancePostSlug; chil
         <header className="space-y-4">
           <Link
             href="/blog"
-            className="inline-block rounded-sm text-sm text-emerald-200 underline decoration-emerald-200/40 underline-offset-4 hover:decoration-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            className="inline-block rounded-sm text-sm text-white underline decoration-white/40 underline-offset-4 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
             ← All posts
           </Link>
@@ -31,9 +26,15 @@ export function FinanceArticle({ slug, children }: { slug: FinancePostSlug; chil
         </header>
 
         {post.introduction.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-        <ArticleSections sections={post.beforeExample} />
-        {children}
-        <ArticleSections sections={post.afterExample} />
+        {post.sections.map(({ heading, body }) => (
+          <section key={heading} className="space-y-3">
+            <h2 className="text-2xl font-semibold tracking-tight text-white">{heading}</h2>
+            {body.map(block => typeof block === "string"
+              ? <p key={block}>{block}</p>
+              : <Figure key={block} number={block} />
+            )}
+          </section>
+        ))}
       </article>
 
       <nav aria-label="Related articles" className="mt-12 space-y-3 border-t border-white/20 pt-6">
