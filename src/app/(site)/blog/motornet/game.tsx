@@ -13,11 +13,8 @@ const answers: { value: Answer; label: string; color?: string }[] = [
 ];
 const labelOf = (answer: Answer) => answers.find(({ value }) => value === answer)?.label;
 
-const sourceNames: Record<Source, string> = {
-  real: "real person",
-  new: "new version, no limits",
-  v7: "v7 + critics, no limits",
-};
+// Players only learn human or AI; which model it was is on the owner's results page.
+const nameOf = (source: Source) => (source === "real" ? "human" : "AI");
 
 const speeds = [
   { value: 0.25, label: "¼×", name: "Quarter speed" },
@@ -252,7 +249,7 @@ function Results({ rounds, guesses, sent, onResend, settings, onSettings, again 
         {rounds.map((round, i) => {
           const answer = truth(round.sources);
           const correct = guesses[i].guess === answer;
-          const names: [string, string] = [sourceNames[round.sources[0]], sourceNames[round.sources[1]]];
+          const names: [string, string] = [nameOf(round.sources[0]), nameOf(round.sources[1])];
           return (
             <li key={round.id} className="flex scroll-mt-16 scroll-mb-6 flex-col gap-5 border-b border-white/20 py-4">
               <div className="grid grid-cols-[1.5rem_1.25rem_1fr_auto] items-baseline gap-x-2">
@@ -289,10 +286,6 @@ function Results({ rounds, guesses, sent, onResend, settings, onSettings, again 
         })}
       </ol>
 
-      <p className="text-sm text-white/70">
-        Both models draw 63 possible paths for every move and keep one that looks human. The new version also has its own
-        style for each set of recordings it learned from.
-      </p>
       <div>{again}</div>
     </section>
   );

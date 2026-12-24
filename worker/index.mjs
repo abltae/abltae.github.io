@@ -8,6 +8,10 @@ const ROUNDS = 10;
 const MAX_BYTES = 8000;
 
 const truth = (a, b) => (a === "real" ? (b === "real" ? "both" : "a") : b === "real" ? "b" : "neither");
+// The first games had three answers: both real, one of each, both AI. "One of each"
+// doesn't say which cursor, so those games count in the scores but not in the tables of answers.
+const OLD_GUESSES = ["real", "one", "ai"];
+const oldTruth = (a, b) => ({ a: "one", b: "one", both: "real", neither: "ai" })[truth(a, b)];
 const number = (value, min, max) => typeof value === "number" && value >= min && value <= max;
 const uuid = value => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
 
@@ -16,15 +20,17 @@ export function readGame(game) {
   if (!game || !uuid(game.id) || !uuid(game.player)) return null;
   if (!["mouse", "touch"].includes(game.device) || !number(game.width, 100, 20000) || !number(game.seconds, 0, 86400)) return null;
   if (!Array.isArray(game.guesses) || game.guesses.length !== ROUNDS) return null;
+  const old = game.guesses.every(g => OLD_GUESSES.includes(g?.guess));
+  const answer = old ? oldTruth : truth;
   const guesses = [];
   for (const g of game.guesses) {
     const ok =
       g && Number.isInteger(g.round) && number(g.round, 0, 9999) && SOURCES.includes(g.a) && SOURCES.includes(g.b) &&
-      GUESSES.includes(g.guess) && number(g.seconds, 0, 86400) && Number.isInteger(g.plays) && number(g.plays, 1, 10000) &&
+      (old || GUESSES.includes(g.guess)) && number(g.seconds, 0, 86400) && Number.isInteger(g.plays) && number(g.plays, 1, 10000) &&
       Array.isArray(g.speeds) && g.speeds.length > 0 && g.speeds.length <= 4 && g.speeds.every(s => [0.25, 0.5, 1, 2].includes(s)) &&
       typeof g.paths === "boolean" && typeof g.overlay === "boolean";
     if (!ok) return null;
-    guesses.push({ ...g, correct: truth(g.a, g.b) === g.guess });
+    guesses.push({ ...g, correct: answer(g.a, g.b) === g.guess });
   }
   return { ...game, guesses, score: guesses.filter(g => g.correct).length };
 }
@@ -76,10 +82,11 @@ const table = (head, rows) =>
 
 async function results(env) {
   const all = async sql => (await env.DB.prepare(sql).all()).results;
-  const [[total], scores, pairs, habits, recent] = await Promise.all([
+  const [[total], scores, pairs, [earlier], habits, recent] = await Promise.all([
     all("SELECT COUNT(*) games, COUNT(DISTINCT player) players, AVG(score) score, AVG(seconds) seconds FROM games"),
     all("SELECT score, COUNT(*) n FROM games GROUP BY score"),
-    all("SELECT a, b, guess, COUNT(*) n FROM guesses GROUP BY 1, 2, 3"),
+    all("SELECT a, b, guess, COUNT(*) n FROM guesses WHERE guess IN ('a', 'b', 'both', 'neither') GROUP BY 1, 2, 3"),
+    all("SELECT COUNT(DISTINCT game_id) n FROM guesses WHERE guess IN ('real', 'one', 'ai')"),
     all("SELECT AVG(seconds) seconds, AVG(plays) plays, AVG(paths) paths, AVG(overlay) overlay, AVG(speeds LIKE '%0.%') slow FROM guesses"),
     all("SELECT * FROM games ORDER BY finished_at DESC LIMIT 100"),
   ]);
@@ -114,7 +121,7 @@ async function results(env) {
   const body = total.games
     ? `<p class="big">${total.games} ${total.games === 1 ? "game" : "games"}, ${total.players} ${total.players === 1 ? "player" : "players"}, ${total.score.toFixed(1)} of 10 right on average</p>
 <p>Random guessing gets 2.5 of 10. A game takes ${(total.seconds / 60).toFixed(1)} minutes on average.</p>
-<h2>Called a real person</h2>
+${earlier.n ? `<p>${earlier.n} ${earlier.n === 1 ? "game was" : "games were"} played with the first three answers (both real, one of each, both AI), where guessing got 3.3. They count in the scores, but not in the next two tables.</p>\n` : ""}<h2>Called a real person</h2>
 <p>A model passes for a person when its share is as high as the real person's.</p>
 ${table(["Cursor", "Times shown", "Called real"], sourceRows)}
 <h2>What people said was real</h2>
