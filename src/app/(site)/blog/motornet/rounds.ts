@@ -4,7 +4,7 @@
 // movement itself can tell them apart.
 
 export type Source = "real" | "new" | "v7";
-export type Answer = "real" | "one" | "ai";
+export type Answer = "a" | "b" | "both" | "neither"; // which cursor is a real person
 
 type Track = {
   s: [x: number, y: number];
@@ -50,16 +50,17 @@ function shuffled<T>(from: T[]) {
 }
 
 export function truth([a, b]: [Source, Source]): Answer {
-  if (a === "real" && b === "real") return "real";
-  return a === "real" || b === "real" ? "one" : "ai";
+  if (a === "real") return b === "real" ? "both" : "a";
+  return b === "real" ? "b" : "neither";
 }
 
 // Each answer is equally likely, so always giving the same one scores no better than guessing.
 function dealSources(): [Source, Source] {
-  const answer = pick<Answer>(["real", "one", "ai"]);
-  if (answer === "real") return ["real", "real"];
-  if (answer === "ai") return [pick(MODELS), pick(MODELS)];
-  return Math.random() < 0.5 ? ["real", pick(MODELS)] : [pick(MODELS), "real"];
+  const answer = pick<Answer>(["a", "b", "both", "neither"]);
+  return [
+    answer === "a" || answer === "both" ? "real" : pick(MODELS),
+    answer === "b" || answer === "both" ? "real" : pick(MODELS),
+  ];
 }
 
 function readTrack(track: Track, source: Source): Move[] {
