@@ -1,0 +1,9 @@
+// Deploy from this folder: npx wrangler deploy
+{
+  "name": "motornet",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-01",
+  "vars": { "SITE": "https://abltae.github.io" },
+  "d1_databases": [{ "binding": "DB", "database_name": "motornet", "database_id": "6a89a5b0-3e1b-419b-a842-86d9286a1f26" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }]
+}

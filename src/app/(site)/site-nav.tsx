@@ -26,7 +26,9 @@ export function SiteNav() {
   // path changes, so a finished navigation never needs to clear it.
   const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
   const loading = pending !== null && pending.from === pathname;
-  const current = loading ? pending.href : pathname;
+  // A post keeps its section's tab lit.
+  const section = pathname.startsWith("/blog/") ? "/blog" : pathname;
+  const current = loading ? pending.href : section;
 
   useEffect(() => {
     tabs.forEach(tab => router.prefetch(tab.href));
@@ -72,7 +74,7 @@ export function SiteNav() {
               <Link
                 href={tab.href}
                 onClick={event => handleClick(event, tab.href)}
-                aria-current={tab.href === pathname ? "page" : undefined}
+                aria-current={tab.href === pathname ? "page" : tab.href === section ? "location" : undefined}
                 data-state={state}
                 className={`group block px-2 py-3 outline-none transition-colors duration-150 ease-out ${
                   state === "idle" ? "text-white/60 hover:text-white" : "text-white"

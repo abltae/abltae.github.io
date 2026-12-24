@@ -56,9 +56,9 @@ export default function Home() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold text-white">about</h2>
         <p>
-          I have a deep passion for finance and technology. Currently I&apos;m interested in the Agentic Finance (AiFi)
-          space trying to create a better human-agent experience for the future of finance. When I&apos;m not building
-          you can catch me playing basketball, golf, poker, or collecting trading cards.
+          I have a deep passion for finance and technology. Currently I&apos;m interested in computer use model, and
+          Agentic applications in financial markets. When I&apos;m not building you can catch me playing basketball,
+          golf, or poker.
         </p>
       </section>
 
