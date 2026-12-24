@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef } from "react";
-import { STAGE, STEP, type Move, type Round } from "./rounds";
+import { STAGE, STEP, truth, type Answer, type Move, type Round } from "./rounds";
 
-export const CURSORS = [
-  { name: "A", color: "#ffffff" },
-  { name: "B", color: "#38bdf8" },
+export const CURSORS: { value: Answer; name: string; color: string }[] = [
+  { value: "a", name: "A", color: "#ffffff" },
+  { value: "b", name: "B", color: "#38bdf8" },
 ];
+
+export const ARROW = [[0, 0], [0, 16.5], [4.1, 12.9], [6.8, 19], [9.5, 17.8], [6.9, 11.9], [12.2, 11.9]];
+
+/** Wider than the text column: breaks out of it evenly on both sides. */
+export const WIDE = "md:relative md:left-1/2 md:w-[min(100vw-3rem,64rem)] md:-translate-x-1/2";
 
 /** Where a cursor is `ms` into a move, and the last recorded point before that. */
 function position({ points, ms }: Move, elapsed: number) {
@@ -39,12 +44,12 @@ function drawPath(g: CanvasRenderingContext2D, { points }: Move, upTo: number, e
   g.stroke();
 }
 
-function drawArrow(g: CanvasRenderingContext2D, x: number, y: number, color: string, px: number) {
+export function drawArrow(g: CanvasRenderingContext2D, x: number, y: number, color: string, px: number) {
   g.save();
   g.translate(x, y);
   g.scale(px, px); // the same size on screen at any stage size
   g.beginPath();
-  for (const [dx, dy] of [[0, 0], [0, 16.5], [4.1, 12.9], [6.8, 19], [9.5, 17.8], [6.9, 11.9], [12.2, 11.9]]) g.lineTo(dx, dy);
+  for (const [dx, dy] of ARROW) g.lineTo(dx, dy);
   g.closePath();
   g.fillStyle = color;
   g.strokeStyle = "#000000";
@@ -54,9 +59,9 @@ function drawArrow(g: CanvasRenderingContext2D, x: number, y: number, color: str
   g.restore();
 }
 
-export function Stage({ round, names, run, speed, paths, overlay, onEnd }: {
+export function Stage({ round, guess, run, speed, paths, overlay, onEnd }: {
   round: Round;
-  names?: [a: string, b: string]; // what the cursors were, once the game is over
+  guess?: Answer; // once given, the stage shows which cursor was the human
   run: number; // counts up with every play; 0 shows the start position
   speed: number;
   paths: boolean;
@@ -66,6 +71,7 @@ export function Stage({ round, names, run, speed, paths, overlay, onEnd }: {
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const clock = useRef(0);
   const panels = overlay ? [[0, 1]] : [[0], [1]];
+  const human = truth(round.sources);
 
   const draw = useEffectEvent(() => {
     const move = Math.max(round.starts.findLastIndex(start => start <= clock.current), 0);
@@ -129,18 +135,16 @@ export function Stage({ round, names, run, speed, paths, overlay, onEnd }: {
   }, [paths, overlay]);
 
   return (
-    // Two stages are wider than the text column, so they break out of it evenly on both sides.
-    <div
-      className={
-        overlay
-          ? ""
-          : "grid gap-3 md:relative md:left-1/2 md:w-[min(100vw-3rem,64rem)] md:-translate-x-1/2 md:grid-cols-2"
-      }
-    >
+    <div className="grid gap-3 md:grid-cols-2">
       {panels.map((shown, panel) => (
         <figure
           key={overlay ? "both" : panel}
-          className="stage relative isolate rounded-[5px] border border-white/25 bg-black/80"
+          // The overlay keeps the size of one panel, so nothing below it moves.
+          className={`stage relative isolate rounded-[5px] border bg-black/80 transition-colors duration-200 ease-out ${
+            overlay ? "md:col-span-2 md:mx-auto md:w-[calc(50%-0.375rem)]" : ""
+          } ${guess && !overlay ? (CURSORS[panel].value === human ? "border-white" : "border-white/10") : "border-white/25"} ${
+            guess && guess !== human && (overlay || CURSORS[panel].value === guess) ? "nudge" : ""
+          }`}
         >
           {/* Behind the canvas, so a label never covers a cursor or its path. */}
           <figcaption className="absolute top-3 left-3 -z-10 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-white/60">
@@ -148,7 +152,12 @@ export function Stage({ round, names, run, speed, paths, overlay, onEnd }: {
               <span key={c} className="flex items-center gap-2">
                 <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: CURSORS[c].color }} />
                 {CURSORS[c].name}
-                {names && <span className="text-white">{names[c]}</span>}
+                {guess && (
+                  <span className="rise text-white">
+                    {CURSORS[c].value === human ? "human" : "AI"}
+                    {CURSORS[c].value === guess && <span className="text-white/60"> · your pick</span>}
+                  </span>
+                )}
               </span>
             ))}
           </figcaption>

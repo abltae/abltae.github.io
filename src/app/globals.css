@@ -130,10 +130,53 @@ body {
   }
 }
 
-/* Motornet: a new round, or a switch to the overlay, fades in like a new page. */
+/* Motornet: a new round, or a switch to the overlay, fades in like a new page.
+   Feedback rises into place, a wrong pick shakes its head, and a lost life
+   drops out of its outline. Reduced motion keeps every change, without the movement. */
+.life {
+  transition:
+    opacity 300ms ease-in,
+    transform 300ms ease-in;
+}
+
+.life[data-lost] {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .stage {
     animation: route-enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .stage.nudge {
+    animation: nudge 320ms ease-in-out;
+  }
+
+  .rise {
+    animation: rise 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .life[data-lost] {
+    transform: translateY(8px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes nudge {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
   }
 }
 
