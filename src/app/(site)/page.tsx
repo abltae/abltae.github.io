@@ -14,7 +14,6 @@ type Month = [iso: string, label: string];
 type Logo = { src: string; width: number; tile?: boolean };
 
 const ROBINHOOD: Logo = { src: "/logos/robinhood.png", width: 20, tile: true };
-const THUNDER: Logo = { src: "/logos/okc-thunder-tile.png", width: 20, tile: true };
 
 // Newest first.
 const experience: {
@@ -26,7 +25,6 @@ const experience: {
     jobs: [
       { company: "Robinhood", logo: ROBINHOOD, team: "finance eng", role: "software engineer intern", start: ["09", "Sep"], end: ["12", "Dec"] },
       { company: "Robinhood", logo: ROBINHOOD, team: "ai infra", role: "software engineer intern", start: ["05", "May"], end: ["08", "Aug"] },
-      { company: "Oklahoma City Thunder", logo: THUNDER, team: "data platform", role: "software engineer intern", start: ["01", "Jan"], end: ["04", "Apr"] },
     ],
   },
 ];
