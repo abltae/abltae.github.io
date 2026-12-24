@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { description as motornet } from "./motornet/description";
 
 export const metadata: Metadata = {
   title: "blog",
 };
 
-// Newest first. Add an entry here to publish a post.
-const posts: { date: string; title: string; body: string }[] = [];
+// Newest first. Add an entry here to publish a post; `href` is for posts with a page of their own.
+const posts: { date: string; title: string; body: string; href?: string }[] = [
+  { date: "2026-12-24", title: "motornet", body: motornet, href: "/blog/motornet" },
+];
 
 export default function BlogPage() {
   return (
@@ -22,7 +26,18 @@ export default function BlogPage() {
                 <time dateTime={post.date} className="font-mono text-xs tracking-[0.2em] text-white/60">
                   {post.date}
                 </time>
-                <h2 className="text-xl font-semibold text-white">{post.title}</h2>
+                <h2 className="text-xl font-semibold text-white">
+                  {post.href ? (
+                    <Link
+                      href={post.href}
+                      className="hit-area underline decoration-white/30 underline-offset-4 transition-[text-decoration-color] duration-150 ease-out hover:decoration-white focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white active:text-white/70"
+                    >
+                      {post.title}
+                    </Link>
+                  ) : (
+                    post.title
+                  )}
+                </h2>
                 <p>{post.body}</p>
               </article>
             </li>
