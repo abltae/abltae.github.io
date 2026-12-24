@@ -18,7 +18,15 @@ export type Guess = {
   paths: boolean;
   overlay: boolean;
 };
-type Game = { id: string; player: string; device: "mouse" | "touch"; width: number; seconds: number; guesses: Guess[] };
+type Game = {
+  kind: "game"; // the first versions, a survey of ten guesses, didn't send this
+  id: string;
+  player: string;
+  device: "mouse" | "touch";
+  width: number;
+  seconds: number;
+  guesses: Guess[];
+};
 
 // Storage can be blocked (private windows, strict settings); the game still works without it.
 function read(key: string) {
@@ -51,6 +59,7 @@ function waiting(): Game[] {
 
 export function finishedGame(guesses: Guess[], seconds: number): Game {
   return {
+    kind: "game",
     id: crypto.randomUUID(),
     player: playerId(),
     device: window.matchMedia("(pointer: coarse)").matches ? "touch" : "mouse",

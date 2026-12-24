@@ -1,10 +1,12 @@
+import { ROUNDS } from "./scoring";
+
 // A game is ten rounds dealt from a pool of files in public/motornet. A round has
 // two tracks; a track is one person's moves, drawn as recorded and by both models.
 // Every version of a move has the same start, end and duration, so only the
 // movement itself can tell them apart.
 
 export type Source = "real" | "new" | "v7";
-export type Answer = "a" | "b" | "both" | "neither"; // which cursor is a real person
+export type Answer = "a" | "b"; // which cursor is the human
 
 type Track = {
   s: [x: number, y: number];
@@ -27,7 +29,6 @@ export type Round = {
 
 export const STAGE = { width: 960, height: 640 };
 export const STEP = 1000 / 120; // ms between points
-export const ROUNDS = 10;
 const POOL = 120;
 
 const SOURCES: Source[] = ["real", "new", "v7"];
@@ -49,19 +50,10 @@ function shuffled<T>(from: T[]) {
   return list;
 }
 
-export function truth([a, b]: [Source, Source]): Answer {
-  if (a === "real") return b === "real" ? "both" : "a";
-  return b === "real" ? "b" : "neither";
-}
+export const truth = ([a]: [Source, Source]): Answer => (a === "real" ? "a" : "b");
 
-// Each answer is equally likely, so always giving the same one scores no better than guessing.
-function dealSources(): [Source, Source] {
-  const answer = pick<Answer>(["a", "b", "both", "neither"]);
-  return [
-    answer === "a" || answer === "both" ? "real" : pick(MODELS),
-    answer === "b" || answer === "both" ? "real" : pick(MODELS),
-  ];
-}
+/** One human and one model, on random sides. */
+const dealSources = () => shuffled<Source>(["real", pick(MODELS)]) as [Source, Source];
 
 function readTrack(track: Track, source: Source): Move[] {
   const version = track.v[ORDERS[track.o].indexOf(SOURCES.indexOf(source))];
