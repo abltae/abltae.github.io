@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { finishedGame, sendGame, sendWaiting, type Guess } from "./record";
 import { deal, ROUNDS, truth, type Answer, type Round, type Source } from "./rounds";
-import { Stage } from "./stage";
+import { CURSORS, Stage } from "./stage";
 
-const answers: { value: Answer; label: string }[] = [
-  { value: "real", label: "both real" },
-  { value: "one", label: "one of each" },
-  { value: "ai", label: "both AI" },
+const answers: { value: Answer; label: string; color?: string }[] = [
+  { value: "a", label: "A", color: CURSORS[0].color },
+  { value: "b", label: "B", color: CURSORS[1].color },
+  { value: "both", label: "both" },
+  { value: "neither", label: "neither" },
 ];
 const labelOf = (answer: Answer) => answers.find(({ value }) => value === answer)?.label;
 
@@ -178,28 +179,30 @@ function Play({ rounds, settings, onSettings, onFinish }: {
       />
 
       <div className="flex flex-col gap-4">
-        <div role="group" aria-label="Your guess" className="grid grid-cols-3 gap-3">
-          {answers.map(({ value, label }) => (
+        <h2 id="question" className="text-xl font-semibold text-white">
+          Which one is a real person?
+        </h2>
+        <div role="group" aria-labelledby="question" className="grid grid-cols-4 gap-2 sm:gap-3">
+          {answers.map(({ value, label, color }) => (
             <button
               key={value}
               type="button"
               disabled={!watched}
               aria-pressed={choice === value}
               onClick={() => setChoice(value)}
-              className={`min-h-12 cursor-pointer rounded-[5px] border px-2 transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-40 ${focusRing} ${
+              className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[5px] border px-2 transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-40 ${focusRing} ${
                 choice === value
                   ? "border-white bg-white font-semibold text-black [text-shadow:none]"
                   : "border-white/40 bg-black/60 text-white enabled:hover:border-white enabled:active:bg-white/15"
               }`}
             >
+              {color && <span aria-hidden className="h-2 w-2 rounded-full ring-1 ring-black" style={{ background: color }} />}
               {label}
             </button>
           ))}
         </div>
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-white/60">
-            {watched ? "Are both real, both AI, or is it one of each?" : "Press play, then make your guess."}
-          </p>
+          <p className="text-sm text-white/60">{!watched && "Press play first."}</p>
           <button type="button" disabled={!choice} onClick={next} className={`${primary} shrink-0`}>
             {guesses.length + 1 === rounds.length ? "see results" : "next"}
           </button>
@@ -231,7 +234,7 @@ function Results({ rounds, guesses, sent, onResend, settings, onSettings, again 
           {right} / {rounds.length}
           <span className="sr-only"> right</span>
         </h2>
-        <p>Random guessing gets about 3. Here is every round with the right answer, and you can watch any of them again.</p>
+        <p>Random guessing gets 2 or 3. Here is every round with the right answer, and you can watch any of them again.</p>
         <p aria-live="polite" className="text-sm text-white/60">
           {sent === "sent" && "Your game is saved. Thanks for playing."}
           {sent === "failed" && (
@@ -259,7 +262,9 @@ function Results({ rounds, guesses, sent, onResend, settings, onSettings, again 
                 </span>
                 <div className="flex flex-col gap-1">
                   <p className="text-white">
-                    <span className="font-semibold">{labelOf(answer)}</span>
+                    <span className="font-semibold">
+                      {labelOf(answer)} {answer === "both" ? "were" : "was"} real
+                    </span>
                     <span className="text-white/60">{correct ? " · you got it" : ` · you said ${labelOf(guesses[i].guess)}`}</span>
                   </p>
                   <p className="text-sm text-white/70">
@@ -365,14 +370,10 @@ export function Game() {
       <h2 className="text-xl font-semibold text-white">can you tell?</h2>
       <p>
         You&apos;ll see two cursors, A and B, going to the same targets. Each one is either a recording of a real person or
-        one of my models. Guess whether both are real, both are AI, or it&apos;s one of each. There are {ROUNDS} rounds, and
-        you&apos;ll see the answers at the end.
+        one of my models. Guess which one is a real person: A, B, both or neither. There are {ROUNDS} rounds, and you&apos;ll
+        see the answers at the end.
       </p>
       {startButton}
-      <p className="text-sm text-white/60">
-        Finished games are saved so I can see how human the models look: your guesses, how long they took, the controls you
-        used, mouse or touch, your browser&apos;s width and a random ID. No name or account.
-      </p>
     </section>
   );
 }

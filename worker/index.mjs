@@ -3,11 +3,11 @@
 //   GET  /              the results page (password)
 //   GET  /guesses.csv   every guess (password)
 const SOURCES = ["real", "new", "v7"];
-const GUESSES = ["real", "one", "ai"];
+const GUESSES = ["a", "b", "both", "neither"]; // which cursor is a real person
 const ROUNDS = 10;
 const MAX_BYTES = 8000;
 
-const truth = (a, b) => (a === "real" && b === "real" ? "real" : a === "real" || b === "real" ? "one" : "ai");
+const truth = (a, b) => (a === "real" ? (b === "real" ? "both" : "a") : b === "real" ? "b" : "neither");
 const number = (value, min, max) => typeof value === "number" && value >= min && value <= max;
 const uuid = value => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
 
@@ -68,7 +68,6 @@ async function allowed(request, env) {
 }
 
 const NAME = { real: "Real person", new: "New version", v7: "V7 + critics" };
-const SAID = { real: "Both real", one: "One of each", ai: "Both AI" };
 const percent = (part, all) => (all ? `${Math.round((100 * part) / all)}%` : "–");
 const table = (head, rows) =>
   `<div class="wide"><table><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows
@@ -80,27 +79,47 @@ async function results(env) {
   const [[total], scores, pairs, habits, recent] = await Promise.all([
     all("SELECT COUNT(*) games, COUNT(DISTINCT player) players, AVG(score) score, AVG(seconds) seconds FROM games"),
     all("SELECT score, COUNT(*) n FROM games GROUP BY score"),
-    all("SELECT MIN(a, b) x, MAX(a, b) y, guess, COUNT(*) n FROM guesses GROUP BY 1, 2, 3"),
+    all("SELECT a, b, guess, COUNT(*) n FROM guesses GROUP BY 1, 2, 3"),
     all("SELECT AVG(seconds) seconds, AVG(plays) plays, AVG(paths) paths, AVG(overlay) overlay, AVG(speeds LIKE '%0.%') slow FROM guesses"),
     all("SELECT * FROM games ORDER BY finished_at DESC LIMIT 100"),
   ]);
   const by = Object.fromEntries(scores.map(r => [r.score, r.n]));
   const most = Math.max(1, ...scores.map(r => r.n));
-  // Each pair in alphabetical order, as the query returns it.
-  const combos = [["real", "real"], ["new", "real"], ["real", "v7"], ["new", "new"], ["v7", "v7"], ["new", "v7"]];
+  const count = test => pairs.reduce((sum, p) => sum + (test(p) ? p.n : 0), 0);
+  // Every guess says of both cursors whether they looked real, so each source gets its own rate.
+  const calledA = p => p.guess === "a" || p.guess === "both";
+  const calledB = p => p.guess === "b" || p.guess === "both";
+  const sourceRows = SOURCES.map(s => {
+    const shown = count(p => p.a === s) + count(p => p.b === s);
+    return [NAME[s], shown, percent(count(p => p.a === s && calledA(p)) + count(p => p.b === s && calledB(p)), shown)];
+  });
+  const combos = [["real", "real"], ["real", "new"], ["real", "v7"], ["new", "new"], ["v7", "v7"], ["new", "v7"]];
   const pairRows = combos.map(([x, y]) => {
-    const said = Object.fromEntries(GUESSES.map(g => [g, pairs.find(p => p.x === x && p.y === y && p.guess === g)?.n ?? 0]));
-    const n = GUESSES.reduce((sum, g) => sum + said[g], 0);
-    const right = truth(x, y);
-    return [x === y ? `${NAME[x]}, twice` : `${NAME[x]} and ${NAME[y]}`, n, ...GUESSES.map(g => (g === right ? `<b>${percent(said[g], n)}</b>` : percent(said[g], n)))];
+    const here = p => (p.a === x && p.b === y) || (p.a === y && p.b === x);
+    const n = count(here);
+    const mixed = x === "real" && y !== "real";
+    const share = (test, right) => (right ? `<b>${percent(count(p => here(p) && test(p)), n)}</b>` : percent(count(p => here(p) && test(p)), n));
+    const one = p => p.guess === "a" || p.guess === "b";
+    const person = p => one(p) && p[p.guess] === "real";
+    return [
+      x === y ? `${NAME[x]}, twice` : `${NAME[x]} and ${NAME[y]}`,
+      n,
+      x === "real" ? share(person, mixed) : "–",
+      y === "real" ? "–" : share(p => one(p) && !person(p), false),
+      share(p => p.guess === "both", x === "real" && y === "real"),
+      share(p => p.guess === "neither", x !== "real"),
+    ];
   });
   const [h] = habits;
   const body = total.games
     ? `<p class="big">${total.games} ${total.games === 1 ? "game" : "games"}, ${total.players} ${total.players === 1 ? "player" : "players"}, ${total.score.toFixed(1)} of 10 right on average</p>
-<p>Random guessing gets 3.3 of 10. A game takes ${(total.seconds / 60).toFixed(1)} minutes on average.</p>
-<h2>What people said</h2>
-<p>Bold is the right answer. If the models pass for people, the rows look alike.</p>
-${table(["Shown", "Times", ...GUESSES.map(g => SAID[g])], pairRows)}
+<p>Random guessing gets 2.5 of 10. A game takes ${(total.seconds / 60).toFixed(1)} minutes on average.</p>
+<h2>Called a real person</h2>
+<p>A model passes for a person when its share is as high as the real person's.</p>
+${table(["Cursor", "Times shown", "Called real"], sourceRows)}
+<h2>What people said was real</h2>
+<p>Bold is the right answer.</p>
+${table(["Shown", "Times", "Only the person", "Only a model", "Both", "Neither"], pairRows)}
 <h2>Scores</h2>
 ${table(["Score", "Games", ""], Array.from({ length: ROUNDS + 1 }, (_, s) => [s, by[s] ?? 0, `<i style="width:${Math.round((200 * (by[s] ?? 0)) / most)}px"></i>`]))}
 <h2>How people played, per guess</h2>
