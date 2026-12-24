@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS guesses (
   round INTEGER NOT NULL,        -- public/motornet/<round>.json
   a TEXT NOT NULL,               -- real, new (new version, no limits) or v7 (V7 + critics, no limits)
   b TEXT NOT NULL,
-  guess TEXT NOT NULL,           -- which one is a real person: a, b, both or neither
+  guess TEXT NOT NULL,           -- which one is a real person: a, b, both or neither (first games: real, one or ai)
   correct INTEGER NOT NULL,
   seconds REAL NOT NULL,         -- from the first play to the answer
   plays INTEGER NOT NULL,
