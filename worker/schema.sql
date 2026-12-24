@@ -10,7 +10,10 @@ CREATE TABLE IF NOT EXISTS games (
   kind TEXT NOT NULL DEFAULT 'four',    -- game; the surveys before it are three or four, for their number of answers
   rounds INTEGER NOT NULL DEFAULT 10,
   points INTEGER,                -- only games have points and a longest streak
-  streak INTEGER
+  streak INTEGER,
+  network TEXT,                  -- a keyed code of the IP address, to recognise the same connection; never the address
+  browser TEXT,                  -- the kind of browser, e.g. Chrome on macOS
+  country TEXT                   -- two letters, from Cloudflare
 );
 CREATE TABLE IF NOT EXISTS guesses (
   game_id TEXT NOT NULL REFERENCES games(id),

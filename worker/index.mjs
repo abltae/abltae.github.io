@@ -44,10 +44,34 @@ export function readGame(game) {
   return { ...game, kind, guesses, right, points, longest };
 }
 
+/** An IPv6 connection hands out changing addresses; its first half stays the same. */
+export function networkOf(ip) {
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::").map(part => (part ? part.split(":") : []));
+  const groups = tail ? [...head, ...Array(Math.max(8 - head.length - tail.length, 0)).fill("0"), ...tail] : head;
+  return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(":");
+}
+
+/** A code that is the same for the same network, and can't be turned back into the address without the key. */
+async function networkCode(ip, key) {
+  if (!ip || !key) return null;
+  const bytes = text => new TextEncoder().encode(text);
+  const hmac = await crypto.subtle.importKey("raw", bytes(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const code = new Uint8Array(await crypto.subtle.sign("HMAC", hmac, bytes(networkOf(ip))));
+  return Array.from(code.slice(0, 8), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const find = (text, names) => names.find(([pattern]) => pattern.test(text))?.[1] ?? "other";
+
+/** Only the kind of browser, such as "Chrome on macOS"; the full user agent is not kept. */
+export const browserOf = agent =>
+  `${find(agent, [[/Edg/, "Edge"], [/OPR|Opera/, "Opera"], [/SamsungBrowser/, "Samsung"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]])} on ${find(agent, [[/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Android/, "Android"], [/Windows/, "Windows"], [/CrOS/, "ChromeOS"], [/Mac OS X/, "macOS"], [/Linux/, "Linux"]])}`;
+
 async function save(request, env, headers) {
   const reply = (status, body) => Response.json(body, { status, headers });
-  // The address is only used to count recent requests; it is never stored.
-  const { success } = await env.LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") ?? "local" });
+  // The address itself is never stored, only the code made from it.
+  const ip = request.headers.get("CF-Connecting-IP");
+  const { success } = await env.LIMIT.limit({ key: ip ?? "local" });
   if (!success) return reply(429, { error: "Too many games at once" });
   const text = await request.text();
   if (text.length > MAX_BYTES) return reply(413, { error: "Too large" });
@@ -59,8 +83,9 @@ async function save(request, env, headers) {
 
   // OR IGNORE: a game that is sent again after a lost reply is not counted twice.
   await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO games (id, finished_at, player, score, seconds, device, width, kind, rounds, points, streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(game.id, new Date().toISOString(), game.player, game.right, game.seconds, game.device, Math.round(game.width), game.kind, game.guesses.length, game.points, game.longest),
+    env.DB.prepare("INSERT OR IGNORE INTO games (id, finished_at, player, score, seconds, device, width, kind, rounds, points, streak, network, browser, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(game.id, new Date().toISOString(), game.player, game.right, game.seconds, game.device, Math.round(game.width), game.kind, game.guesses.length, game.points, game.longest,
+        await networkCode(ip, env.NETWORK_KEY), browserOf(request.headers.get("User-Agent") ?? ""), request.cf?.country ?? null),
     ...game.guesses.map((g, i) =>
       env.DB.prepare("INSERT OR IGNORE INTO guesses VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(game.id, i + 1, g.round, g.a, g.b, g.guess, +g.correct, g.seconds, g.plays, g.speeds.join(" "), +g.paths, +g.overlay)),
@@ -99,48 +124,100 @@ function range(part, all) {
   return `${Math.round(100 * (middle - spread))} to ${Math.round(100 * (middle + spread))}%`;
 }
 
+/**
+ * Numbers the players in order of their first game. One browser is one player. Two browsers on
+ * the same network are "probably" one person if they are also the same kind, and "maybe" if not.
+ * Expects the games oldest first.
+ */
+export function playersOf(games) {
+  const players = new Map();
+  for (const game of games) {
+    if (!players.has(game.player)) players.set(game.player, { number: players.size + 1, games: [], probably: new Set(), maybe: new Set() });
+    players.get(game.player).games.push(game);
+  }
+  const all = [...players.values()];
+  const kind = game => `${game.network} ${game.browser} ${game.device}`;
+  for (const one of all)
+    for (const other of all) {
+      if (one === other) continue;
+      const share = by => one.games.some(g => g.network && other.games.some(o => o.network && by(g) === by(o)));
+      if (share(kind)) one.probably.add(other.number);
+      else if (share(g => g.network)) one.maybe.add(other.number);
+    }
+  return players;
+}
+
+/** Someone's first game: not their browser's second, and not probably the same person as an earlier player. */
+const isFirst = (game, player) => player.games[0] === game && ![...player.probably].some(number => number < player.number);
+
 async function results(env) {
   const all = async sql => (await env.DB.prepare(sql).all()).results;
-  const played = "FROM guesses q JOIN games g ON g.id = q.game_id WHERE g.kind = 'game'";
-  const [[total], [surveys], points, models, [h], recent] = await Promise.all([
-    all("SELECT COUNT(*) games, COUNT(DISTINCT player) players, SUM(score) correct, SUM(rounds) rounds, AVG(rounds) length, AVG(seconds) seconds, AVG(points) points, MAX(points) best FROM games WHERE kind = 'game'"),
+  const [games, [surveys], rounds, [h]] = await Promise.all([
+    all("SELECT * FROM games WHERE kind = 'game' ORDER BY finished_at"),
     all("SELECT COUNT(*) n FROM games WHERE kind != 'game'"),
-    all("SELECT points FROM games WHERE kind = 'game'"),
-    all(`SELECT CASE WHEN q.a = 'real' THEN q.b ELSE q.a END model, COUNT(*) n, SUM(1 - q.correct) fooled, COUNT(DISTINCT g.player) players ${played} GROUP BY 1`),
-    all(`SELECT AVG(q.seconds) seconds, AVG(q.plays) plays, AVG(q.paths) paths, AVG(q.overlay) overlay, AVG(q.speeds LIKE '%0.%') slow ${played}`),
-    all("SELECT * FROM games WHERE kind = 'game' ORDER BY finished_at DESC LIMIT 100"),
+    all("SELECT q.game_id, CASE WHEN q.a = 'real' THEN q.b ELSE q.a END model, COUNT(*) n, SUM(1 - q.correct) fooled FROM guesses q JOIN games g ON g.id = q.game_id WHERE g.kind = 'game' GROUP BY 1, 2"),
+    all("SELECT AVG(q.seconds) seconds, AVG(q.plays) plays, AVG(q.paths) paths, AVG(q.overlay) overlay, AVG(q.speeds LIKE '%0.%') slow FROM guesses q JOIN games g ON g.id = q.game_id WHERE g.kind = 'game'"),
   ]);
+  const sum = (list, of) => list.reduce((total, item) => total + of(item), 0);
+  const players = playersOf(games);
+  const people = [...players.values()];
+  const again = people.filter(p => p.games.length > 1);
+  const linked = people.filter(p => p.probably.size);
+  const first = new Set(games.filter(g => isFirst(g, players.get(g.player))).map(g => g.id));
   const rankOf = value => RANKS.findLastIndex(({ from }) => value >= from);
-  const ranks = RANKS.map((_, i) => points.filter(g => rankOf(g.points) === i).length);
+  const ranks = RANKS.map((_, i) => games.filter(g => rankOf(g.points) === i).length);
   const most = Math.max(1, ...ranks);
-  const modelRows = MODELS.map(id => {
-    const { n = 0, fooled = 0, players = 0 } = models.find(m => m.model === id) ?? {};
-    return [NAME[id], n, players, percent(fooled, n), range(fooled, n)];
+  const modelRows = MODELS.flatMap(id =>
+    [["all games", () => true], ["first games", r => first.has(r.game_id)]].map(([label, wanted]) => {
+      const mine = rounds.filter(r => r.model === id && wanted(r));
+      const [n, fooled] = [sum(mine, r => r.n), sum(mine, r => r.fooled)];
+      return [`${NAME[id]}, ${label}`, n, percent(fooled, n), range(fooled, n)];
+    }),
+  );
+  const right = list => percent(sum(list, g => g.score), sum(list, g => g.rounds));
+  const day = game => game.finished_at.slice(0, 16).replace("T", " ");
+  const list = (word, numbers) => (numbers.size ? [`${word} ${[...numbers].map(n => `#${n}`).join(", ")}`] : []);
+  const links = p => [...list("probably", p.probably), ...list("maybe", p.maybe)].join("; ") || "–";
+  const playerRows = [...people]
+    .sort((a, b) => b.games.length - a.games.length || b.number - a.number)
+    .slice(0, 100)
+    .map(p => {
+      const last = p.games.at(-1);
+      return [`#${p.number}`, p.games.length, right(p.games.slice(0, 1)), p.games.length > 1 ? right(p.games.slice(1)) : "–", Math.max(...p.games.map(g => g.points)).toLocaleString("en-US"), day(last), last.browser ?? "–", last.country ?? "–", links(p)];
+    });
+  const gameRows = games.slice(-100).reverse().map(g => {
+    const p = players.get(g.player);
+    return [day(g), `#${p.number}`, p.games.indexOf(g) + 1, g.points.toLocaleString("en-US"), RANKS[rankOf(g.points)].name, `${g.score} of ${g.rounds}`, g.streak, (g.seconds / 60).toFixed(1), g.device];
   });
-  const earlier = surveys.n ? `<p>${surveys.n} earlier ${surveys.n === 1 ? "game" : "games"}, from before it had points and lives, ${surveys.n === 1 ? "is" : "are"} only in the CSV.</p>` : "";
-  const body = total.games
-    ? `<p class="big">${total.games} ${total.games === 1 ? "game" : "games"}, ${total.players} ${total.players === 1 ? "player" : "players"}, ${percent(total.correct, total.rounds)} of rounds right</p>
-<p>Guessing gets 50%. A game lasts ${total.length.toFixed(1)} rounds and ${(total.seconds / 60).toFixed(1)} minutes on average.</p>
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const earlier = surveys.n ? `<p>${plural(surveys.n, "earlier game")}, from before it had points and lives, ${surveys.n === 1 ? "is" : "are"} only in the CSV.</p>` : "";
+  const body = games.length
+    ? `<p class="big">${plural(games.length, "game")}, ${plural(people.length, "player")}, ${right(games)} of rounds right</p>
+<p>Guessing gets 50%. A game lasts ${(sum(games, g => g.rounds) / games.length).toFixed(1)} rounds and ${(sum(games, g => g.seconds) / games.length / 60).toFixed(1)} minutes on average.</p>
 <h2>Mistaken for the human</h2>
-<p>How often players picked the model over the real person. At 50% they can't tell the two apart. The range is where the true share probably lies; it narrows with more rounds.</p>
-${table(["Model", "Rounds", "Players", "Fooled", "Range"], modelRows)}
+<p>How often players picked the model over the real person. At 50% they can't tell the two apart. The range is where the true share probably lies; it narrows with more rounds. First games leave out everyone who has played before.</p>
+${table(["Model", "Rounds", "Fooled", "Range"], modelRows)}
+<h2>Players</h2>
+<p>${again.length} of ${plural(people.length, "player")} played more than once.${linked.length ? ` ${linked.length} are probably the same person as another player.` : ""}</p>
+<p>A player is one browser. Probably: another browser of the same kind on the same network, as after clearing it or in a private window. Maybe: the same network only, such as a home, a school or a second device.</p>
+${table(["Player", "Games", "Right, first", "Right, later", "Best", "Last played (UTC)", "Browser", "Country", "Same person?"], playerRows)}
 <h2>Ranks</h2>
-<p>${Math.round(total.points).toLocaleString("en-US")} points on average, ${total.best.toLocaleString("en-US")} at best.</p>
+<p>${Math.round(sum(games, g => g.points) / games.length).toLocaleString("en-US")} points on average, ${Math.max(...games.map(g => g.points)).toLocaleString("en-US")} at best.</p>
 ${table(["Rank", "From", "Games", ""], RANKS.map(({ name, from }, i) => [name, from.toLocaleString("en-US"), ranks[i], `<i style="width:${Math.round((160 * ranks[i]) / most)}px"></i>`]))}
 <h2>How people played, per round</h2>
 ${table(["", ""], [["Time to answer", `${Math.round(h.seconds)} s`], ["Plays", h.plays.toFixed(1)], ["Showed paths", percent(h.paths, 1)], ["Overlaid the cursors", percent(h.overlay, 1)], ["Used slow motion", percent(h.slow, 1)]])}
 <h2>Latest games</h2>
-${table(["Finished (UTC)", "Points", "Rank", "Right", "Streak", "Minutes", "Player", "Device"], recent.map(g => [g.finished_at.slice(0, 16).replace("T", " "), g.points.toLocaleString("en-US"), RANKS[rankOf(g.points)].name, `${g.score} of ${g.rounds}`, g.streak, (g.seconds / 60).toFixed(1), g.player.slice(0, 8), g.device]))}
+${table(["Finished (UTC)", "Player", "Their game", "Points", "Rank", "Right", "Streak", "Minutes", "Device"], gameRows)}
 ${earlier}<p><a href="/guesses.csv">Download every guess (CSV)</a></p>`
     : `<p class="big">No finished games yet.</p>${earlier}${surveys.n ? '<p><a href="/guesses.csv">Download every guess (CSV)</a></p>' : ""}`;
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>motornet results</title>
-<style>:root{color-scheme:dark}body{max-width:48rem;margin:0 auto;padding:3rem 1.5rem;background:#000;color:#ffffffe6;font:16px/1.5 system-ui}h1{font-size:2.25rem;margin:0 0 1.5rem}h2{font-size:1.25rem;margin:2.5rem 0 .5rem}.big{font-size:1.125rem}.wide{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:.5rem 1rem .5rem 0;border-bottom:1px solid #ffffff33;text-align:left;font-variant-numeric:tabular-nums}thead th{color:#ffffff99;font-weight:400}tbody th{font-weight:400}i{display:block;height:8px;background:#fff}a{color:#fff}</style>
+<style>:root{color-scheme:dark}body{max-width:60rem;margin:0 auto;padding:3rem 1.5rem;background:#000;color:#ffffffe6;font:16px/1.5 system-ui}h1{font-size:2.25rem;margin:0 0 1.5rem}h2{font-size:1.25rem;margin:2.5rem 0 .5rem}.big{font-size:1.125rem}.wide{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:.5rem 1rem .5rem 0;border-bottom:1px solid #ffffff33;text-align:left;font-variant-numeric:tabular-nums}thead th{color:#ffffff99;font-weight:400}tbody th{font-weight:400}i{display:block;height:8px;background:#fff}a{color:#fff}</style>
 <h1>motornet results</h1>${body}</html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
 async function csv(env) {
   const { results: rows } = await env.DB.prepare(
-    "SELECT g.finished_at, g.kind, g.id game, g.player, g.score, g.rounds, g.points, g.streak, g.device, g.width, q.n, q.round, q.a, q.b, q.guess, q.correct, q.seconds, q.plays, q.speeds, q.paths, q.overlay FROM guesses q JOIN games g ON g.id = q.game_id ORDER BY g.finished_at, q.n",
+    "SELECT g.finished_at, g.kind, g.id game, g.player, g.score, g.rounds, g.points, g.streak, g.device, g.width, g.network, g.browser, g.country, q.n, q.round, q.a, q.b, q.guess, q.correct, q.seconds, q.plays, q.speeds, q.paths, q.overlay FROM guesses q JOIN games g ON g.id = q.game_id ORDER BY g.finished_at, q.n",
   ).all();
   const head = Object.keys(rows[0] ?? { empty: "" });
   return new Response([head, ...rows.map(r => head.map(k => r[k]))].map(r => r.join(",")).join("\n"), {
