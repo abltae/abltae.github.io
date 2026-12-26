@@ -1,0 +1,37 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/3qfy96eoyh-ek.js"
+3:I[39756,["$2"],"default"]
+4:I[37457,["$2"],"default"]
+8:"/_next/static/chunks/1041qm-7-bpc7.js"
+9:I[77463,["$2","$8"],"BackgroundVideo"]
+a:I[74158,["$2","$8"],"SiteNav"]
+b:I[77617,["$2","$8"],"NowPlaying"]
+13:"/_next/static/chunks/3w_a4iw86dwf7.js"
+14:I[3165,["$2","$8","$13"],"Game"]
+15:I[97367,["$2"],"OutletBoundary"]
+16:"$Sreact.suspense"
+19:"ViewportBoundary"
+1a:I[97367,["$2"],"$19"]
+1b:"MetadataBoundary"
+1c:I[97367,["$2"],"$1b"]
+1d:I[27201,["$2"],"IconMark"]
+:HL["/_next/static/chunks/263btsgbk-hm0.css","style"]
+6:X
+f:X
+f:C
+12:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","main",null,{"className":"mx-auto flex w-full max-w-2xl flex-col gap-10 px-6 py-20 text-white/90 sm:py-28","children":[["$","header",null,{"className":"flex flex-col gap-3","children":[["$","h1",null,{"className":"text-4xl font-semibold tracking-tight text-white sm:text-5xl","children":"motornet"}],["$","p",null,{"className":"text-lg text-white/70","children":"motornet is trained on recordings of real people's mouse movements, for more realistic mouse movements in computer-use agents."}]]}],["$","$L14",null,{}]]}],[["$","script","script-0",{"src":"/_next/static/chunks/3w_a4iw86dwf7.js","async":true}]],["$","$L15",null,{"children":["$","$16",null,{"name":"Next.MetadataOutlet","children":"$@17"}]}]]}],"p":"$@18","v":null,"s":"$6"}}]]
+10:[["children",{"s":"motornet","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L4",null,{}]}]]}],"p":"$@11","v":"$f","s":"$6"},"c":"$Q12"}]]
+d:[["children",{"s":"blog","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L4",null,{}]}]]}],"p":"$@e","v":"$f","s":"$6"},"c":"$Q10"}]]
+7:[["children",{"s":"(site)","h":96,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/_next/static/chunks/1041qm-7-bpc7.js","async":true}]],["$","div",null,{"className":"[text-shadow:0_0_6px_#000,0_0_12px_#000]","children":[["$","$L9",null,{}],["$","$La",null,{}],["$","$L3",null,{"parallelRouterKey":"children","template":["$","div",null,{"className":"route-content","children":["$","$L4",null,{}]}],"templateStyles":[],"templateScripts":null,"notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:props:notFound:0:1:props:style","children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":"$0:t:t:d:r:props:children:1:props:children:props:children:props:notFound:0:1:props:children:props:children:1:props:style","children":404}],["$","div",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:props:notFound:0:1:props:children:props:children:2:props:style","children":["$","h2",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:props:notFound:0:1:props:children:props:children:2:props:children:props:style","children":"This page could not be found."}]}]]}]}]],[]]}],["$","$Lb",null,{"track":{"isPlaying":false,"title":"I'm Not Alone - Radio Edit","artist":"Calvin Harris","album":"Ready For The Weekend","albumImageUrl":"https://i.scdn.co/image/ab67616d0000b27395dda76df9154e6b70bd9f3c","songUrl":"https://open.spotify.com/track/77DiyxflOUIfY1CwQ3CoIP"}}]]}]]}],"p":"$@c","v":null,"s":"$6"},"c":"$Qd"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/263btsgbk-hm0.css","precedence":"next"}],["$","script","script-0",{"src":"/_next/static/chunks/3qfy96eoyh-ek.js","async":true}]],["$","html",null,{"lang":"en","className":"gkCOZW_variable kKMNdG_variable antialiased","children":["$","body",null,{"className":"font-sans","children":["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L4",null,{}],"notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]]}]}]}]]}],"p":"$@5","v":null,"s":"$6"},"c":"$Q7"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$16",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"motornet · Tae Hee Lee"}],["$","meta","1",{"name":"description","content":"motornet is trained on recordings of real people's mouse movements, for more realistic mouse movements in computer-use agents."}],["$","link","2",{"rel":"icon","href":"/favicon.ico?favicon.2egappy5en2c1.ico","sizes":"48x48","type":"image/x-icon"}],["$","link","3",{"rel":"icon","href":"/icon.png?icon.28ccfwv53abab.png","sizes":"400x400","type":"image/png"}],["$","link","4",{"rel":"apple-touch-icon","href":"/apple-icon.png?apple-icon.28ccfwv53abab.png","sizes":"400x400","type":"image/png"}],["$","$L1d","5",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@1e","v":null,"s":"$6"}},"a":"$@1f","u":"$@20","b":"x5CPyy0qjFvtl4Zhw0nFP"}
+17:null
+6:300
+20:true
+6:C
+1f:0
+11:"$undefined"
+e:"$undefined"
+c:"$undefined"
+5:"$undefined"
+1e:"$undefined"
+18:"$undefined"
