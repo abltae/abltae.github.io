@@ -1,0 +1,13 @@
+The human movements in these files come from three public datasets. They were
+resampled, and moved and slightly turned so that both cursors in a round reach
+the same targets.
+
+Findlater and Zhang (2020)
+https://github.com/leahkf/mouseandtouchinput
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Gori and Bellut (2023)
+https://github.com/jgori-ouistiti/data_chi23
+
+Kuric et al. (2024)
+CC0 1.0
